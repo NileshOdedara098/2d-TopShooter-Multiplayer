@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 public class ConnectionManager : MonoBehaviour
 {
-    [SerializeField] private NetworkRunner _runnerPrefab;    
+    [SerializeField] private NetworkRunner _runnerPrefab;
     private NetworkRunner _runner;
 
     private void Start()
@@ -20,10 +20,8 @@ public class ConnectionManager : MonoBehaviour
         _runner.name = "NetworkRunner";
         Debug.Log($"Runner created: {_runner != null}");
 
-        PlayerSpawner spawner = GetComponent<PlayerSpawner>();
-        Debug.Log($"Spawner found: {spawner != null}");
-
-        _runner.AddCallbacks(spawner);
+        _runner.ProvideInput = true;
+        _runner.AddCallbacks(_runner.GetComponent<PlayerSpawner>());
         Debug.Log("Callbacks added");
 
         var scene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex);

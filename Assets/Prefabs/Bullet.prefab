@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: -3426653651594553046}
   - component: {fileID: -2419166618410396548}
   - component: {fileID: 8197437366229434563}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bullet
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -149,7 +149,7 @@ BoxCollider2D:
   m_CallbackLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
@@ -178,7 +178,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   hitEffect: {fileID: 621775878066710257, guid: 0e8f370e3fc89334c8824f00d14ac1fc, type: 3}
-  destroyAfter: 2
+  speed: 20
+  lifeTime: 3
 --- !u!114 &-2419166618410396548
 MonoBehaviour:
   m_ObjectHideFlags: 0
