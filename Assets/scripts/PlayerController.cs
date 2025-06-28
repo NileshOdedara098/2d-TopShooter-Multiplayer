@@ -1,108 +1,96 @@
-using Fusion;
+﻿using Fusion;
 using Unity.Cinemachine;
 using UnityEngine;
 
-public class PlayerController : NetworkBehaviour
+public class TopDown2DPlayerController : NetworkBehaviour
 {
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private Camera cam;
-    [SerializeField] private float rotationSmoothing = 10f;
 
     [Header("Shooting")]
     [SerializeField] private Transform firePoint;
     [SerializeField] private NetworkObject bulletPrefab;
-    [SerializeField] private float bulletForce = 20f;
+    [SerializeField] private float fireCooldownSeconds = 0.2f;
+    [SerializeField] private float bulletSpeed = 10f;
 
-    public Vector2 _currentMoveDirection;
-    public Vector2 _currentLookDirection;
-    public bool isFiring = false;
-
-    private float _targetRotation;
-    private float _currentRotation;
+    private Vector2 _moveInput;
+    private Vector2 _lookInput;
+    private int fireCooldownTicks;
+    private int lastFireTick = -999999;
 
     public override void Spawned()
     {
         if (Object.HasInputAuthority)
         {
-            if (cam == null) cam = Camera.main;
+            if (cam == null)
+                cam = Camera.main;
 
             if (cam != null)
             {
-                cam.transform.position = new Vector3(transform.position.x, transform.position.y, -10);
+                cam.transform.position = new Vector3(transform.position.x, transform.position.y, -10f);
                 var cineCam = FindAnyObjectByType<CinemachineCamera>();
-                cineCam.Target.TrackingTarget = this.transform;
+                if (cineCam != null)
+                    cineCam.Target.TrackingTarget = this.transform;
             }
+
+            // Calculate cooldown ticks based on runner tick rate
+            fireCooldownTicks = Mathf.CeilToInt(fireCooldownSeconds * Runner.TickRate);
         }
     }
+
+    private NetworkButtons _previousButtons;
 
     public override void FixedUpdateNetwork()
     {
         if (GetInput<NetworkInputData>(out var input))
         {
-            _currentMoveDirection = input.Movement;
-            _currentLookDirection = input.Look;
-            isFiring = input.Fire;
-        }
-    }
+            _moveInput = input.Movement;
+            _lookInput = input.Look;
 
-    public override void Render()
-    {
-        if (Object.HasInputAuthority)
-        {
-            MovePlayer(_currentMoveDirection);
-            RotatePlayer(_currentLookDirection);
+            bool fireJustPressed = input.Buttons.WasPressed(_previousButtons, 0);
+            _previousButtons = input.Buttons;
 
-            if (isFiring)
-            {
+            MovePlayer(_moveInput);
+            RotateToLook(_lookInput);
+
+            if (fireJustPressed)
                 Shoot();
-            }
         }
     }
 
-    private void MovePlayer(Vector2 movement)
+    private void MovePlayer(Vector2 direction)
     {
-        if (movement.sqrMagnitude > 1f)
-            movement.Normalize();
+        if (direction.sqrMagnitude > 1)
+            direction.Normalize();
 
-        // Translate using transform
-        Vector3 delta = (Vector3)movement * moveSpeed * Runner.DeltaTime;
-        transform.Translate(delta, Space.World);
+        transform.Translate(direction * moveSpeed * Runner.DeltaTime);
     }
 
-    private void RotatePlayer(Vector2 lookInput)
+    private void RotateToLook(Vector2 lookInput)
     {
-        if (Object.HasInputAuthority && cam != null)
-        {
-            Vector3 mouseWorldPos = cam.ScreenToWorldPoint(new Vector3(
-                lookInput.x,
-                lookInput.y,
-                -cam.transform.position.z
-            ));
+        if (cam == null) return;
 
-            Vector2 lookDir = (mouseWorldPos - transform.position).normalized;
-            _targetRotation = Mathf.Atan2(lookDir.y, lookDir.x) * Mathf.Rad2Deg - 90f;
-        }
-        else if (lookInput.sqrMagnitude > 0.01f)
-        {
-            _targetRotation = Mathf.Atan2(lookInput.y, lookInput.x) * Mathf.Rad2Deg - 90f;
-        }
+        Vector3 mouseWorld = cam.ScreenToWorldPoint(new Vector3(lookInput.x, lookInput.y, -cam.transform.position.z));
+        Vector2 direction = (mouseWorld - transform.position).normalized;
 
-        _currentRotation = Mathf.LerpAngle(transform.eulerAngles.z, _targetRotation, rotationSmoothing * Runner.DeltaTime);
-        transform.rotation = Quaternion.Euler(0, 0, _currentRotation);
+        if (direction.sqrMagnitude > 0.01f)
+        {
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.Euler(0, 0, angle - 90f);
+        }
     }
 
     private void Shoot()
     {
-        if (Runner.IsServer)
-        {
-            Runner.Spawn(
-                bulletPrefab,
-                firePoint.position,
-                firePoint.rotation,
-                Object.InputAuthority
-            );
-        }
+        if (!Runner.IsServer)
+            return;
+
+        int currentTick = Runner.Tick.Raw;
+        if (currentTick - lastFireTick < fireCooldownTicks)
+            return;
+
+        lastFireTick = currentTick;
+        Runner.Spawn(bulletPrefab, firePoint.position, firePoint.rotation, Object.InputAuthority);
     }
 }
-

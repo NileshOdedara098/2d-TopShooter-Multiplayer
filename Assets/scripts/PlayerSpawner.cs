@@ -14,65 +14,51 @@ public class PlayerSpawner : MonoBehaviour, INetworkRunnerCallbacks
     {
         Debug.Log("PlayerSpawner.Awake() called");
         _inputActions = new TopDownMovement();
-        Debug.Log($"Input actions created: {_inputActions != null}");
         _inputActions.Enable();
     }
 
     public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
     {
-        Debug.Log($"Player joined: {player}");
-
         if (runner.IsServer)
         {
-            Debug.Log($"Spawning player for {player}");
             Vector3 spawnPos = new Vector3(Random.Range(-3, 3), Random.Range(-3, 3), 0);
 
-            NetworkObject playerObj = runner.Spawn(
-                _playerPrefab,
-                spawnPos,
-                Quaternion.identity,
-                player
-            );
+            runner.Spawn(_playerPrefab, spawnPos, Quaternion.identity, player);
         }
     }
 
     public void OnInput(NetworkRunner runner, NetworkInput input)
     {
-        NetworkInputData accumulatedInput = default;
-        accumulatedInput.Movement = _inputActions.Player.Move.ReadValue<Vector2>();
-        accumulatedInput.Look = _inputActions.Player.Look.ReadValue<Vector2>();
-        accumulatedInput.Fire = _inputActions.Player.Fire.WasPressedThisFrame();
-        // Set the input for this tick
-        input.Set(accumulatedInput);
+        Vector2 move = _inputActions.Player.Move.ReadValue<Vector2>();
+        Vector2 look = _inputActions.Player.Look.ReadValue<Vector2>();
+        bool fire = _inputActions.Player.Fire.IsPressed(); // or WasPressedThisFrame()
+
+        NetworkButtons buttons = default;
+        if (fire)
+            buttons.SetDown(0); // fire is button 0
+
+        NetworkInputData inputData = new NetworkInputData
+        {
+            Movement = move,
+            Look = look,
+            Buttons = buttons
+        };
+
+        input.Set(inputData);
     }
+
 
     public void OnConnectedToServer(NetworkRunner runner)
     {
-        Debug.Log("Connected to server - enabling input");
-
-        if (_inputActions != null)
-        {
-            Debug.Log("Enabling Player input actions");
-            _inputActions.Enable();
-            Debug.Log("Player input actions enabled");
-        }
-        else
-        {
-            Debug.LogError("Cannot enable input - _inputActions is null!");
-        }
+        _inputActions?.Enable();
     }
 
     public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
     {
-        Debug.Log($"Disconnected from server: {reason}");
-        if (_inputActions != null)
-        {
-            Debug.Log("Disabling Player input actions");
-            _inputActions.Disable();
-        }
+        _inputActions?.Disable();
     }
 
-    // Other required callbacks with empty implementations
+    // Required empty callbacks
     public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) { }
     public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }
@@ -94,5 +80,5 @@ public struct NetworkInputData : INetworkInput
 {
     public Vector2 Movement;
     public Vector2 Look;
-    public NetworkBool Fire;
+    public NetworkButtons Buttons;
 }

@@ -4,7 +4,6 @@ using UnityEngine;
 public class BulletController : NetworkBehaviour
 {
     public GameObject hitEffect;
-
     [SerializeField] private float speed = 20f;
     [SerializeField] private float lifeTime = 3f;
 
@@ -17,7 +16,7 @@ public class BulletController : NetworkBehaviour
 
     public override void FixedUpdateNetwork()
     {
-        transform.Translate(Vector3.up * speed * Runner.DeltaTime, Space.Self);
+        transform.Translate(-Vector3.left * speed * Runner.DeltaTime, Space.Self);
 
         timer += Runner.DeltaTime;
         if (timer >= lifeTime)
