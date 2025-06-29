@@ -102,7 +102,7 @@ namespace Fusion.Menu {
       ShowUser();
 
       if (_menuCamera != null ) {
-        _menuCamera.enabled = false;
+        //_menuCamera.enabled = false;
       }
 
       if (Config.CodeGenerator != null && Config.CodeGenerator.IsValid(Connection.SessionName)) {

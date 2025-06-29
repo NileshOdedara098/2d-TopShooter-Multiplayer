@@ -6,16 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Photon/FusionDemos/IntroSample/Sample/Scenes/FusionDemoMenu.unity
-    guid: c3ffe7353c670464cbfd03781bc51365
+    path: Assets/Scenes/FusionDemoMenu.unity
+    guid: b94ae53cb41f1b343a1ff9185632f466
   - enabled: 1
-    path: Assets/Photon/FusionDemos/IntroSample/Sample/Scenes/FusionDemoGameplayHost.unity
-    guid: fbd15a0cc3b2cee488ce7272d2f4f146
-  - enabled: 1
-    path: Assets/Photon/FusionDemos/IntroSample/Sample/Scenes/FusionDemoGameplayShared.unity
-    guid: 10a09311c051d1a47bcfacdc204a352a
-  - enabled: 1
-    path: Assets/Scenes/shooting.unity
+    path: Assets/Scenes/Gameplay.unity
     guid: 2cda990e2423bbf4892e6590ba056729
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 68b1fcf6979e4b545ac875f89b9595d5, type: 3}
