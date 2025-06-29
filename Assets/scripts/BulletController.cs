@@ -8,6 +8,8 @@ public class BulletController : NetworkBehaviour
     [SerializeField] private float lifeTime = 3f;
     [SerializeField] private float selfHitGracePeriod = 0.1f; // Time to ignore owner collisions
 
+    [SerializeField] private float damage = 20f;
+
     private float timer;
     [Networked] public PlayerRef OwnerPlayerRef { get; set; } // Networked owner reference
     private float spawnTime;
@@ -35,18 +37,22 @@ public class BulletController : NetworkBehaviour
 
         float timeSinceSpawn = Runner.SimulationTime - spawnTime;
 
-        // Handle player collision
         if (other.CompareTag("Player"))
         {
             // Check if hit player is the owner and within grace period
             if (IsOwnerPlayer(other) && timeSinceSpawn < selfHitGracePeriod)
             {
-                return; // Ignore collision with self
+                return;
+            }
+
+            var player = other.GetComponent<TopDown2DPlayerController>();
+            if (player != null)
+            {
+                player.RPC_TakeDamage(damage);
             }
 
             ProcessHit();
         }
-        // Handle non-player collision
         else
         {
             ProcessHit();

@@ -51,6 +51,7 @@ namespace FusionDemo {
 
       void OnBeforeSpawned(NetworkRunner runner, NetworkObject o) {
         o.GetBehaviour<PlayerUsernameLabel>()?.SetUsernameLabel(username);
+        o.GetBehaviour<PlayerUsernameLabel_New>()?.SetUsernameLabel(username);
       }
     }
 
