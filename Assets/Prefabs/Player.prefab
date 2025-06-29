@@ -171,7 +171,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   spriteRenderer: {fileID: 3277719373490418627}
   deathEffectPrefab: {fileID: 621775878066710257, guid: 0e8f370e3fc89334c8824f00d14ac1fc, type: 3}
-  moveSpeed: 5
+  moveSpeed: 7
   collisionOffset: 0.05
   circleCollider: {fileID: 4143493511027772741}
   obstacleLayer:
@@ -189,6 +189,7 @@ MonoBehaviour:
   healthBarPrefab: {fileID: 2257226973068611636, guid: 2089c129ae7c1c94589bb0bc59714121, type: 3}
   _Health: 0
   _IsAlive: 0
+  _Score: 0
 --- !u!114 &9218263837911354171
 MonoBehaviour:
   m_ObjectHideFlags: 0

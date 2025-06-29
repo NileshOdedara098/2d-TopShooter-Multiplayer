@@ -34,29 +34,21 @@ public class BulletController : NetworkBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (!Runner.IsServer) return;
-
         float timeSinceSpawn = Runner.SimulationTime - spawnTime;
 
         if (other.CompareTag("Player"))
         {
-            // Check if hit player is the owner and within grace period
-            if (IsOwnerPlayer(other) && timeSinceSpawn < selfHitGracePeriod)
-            {
-                return;
-            }
+            if (IsOwnerPlayer(other) && timeSinceSpawn < selfHitGracePeriod) return;
 
             var player = other.GetComponent<TopDown2DPlayerController>();
             if (player != null)
             {
-                player.RPC_TakeDamage(damage);
+                // Pass OwnerPlayerRef as the attacker
+                player.RPC_TakeDamage(damage, OwnerPlayerRef);
             }
-
             ProcessHit();
         }
-        else
-        {
-            ProcessHit();
-        }
+        else ProcessHit();
     }
 
     private bool IsOwnerPlayer(Collider2D playerCollider)

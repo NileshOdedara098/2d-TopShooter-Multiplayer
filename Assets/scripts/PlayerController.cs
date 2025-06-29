@@ -28,7 +28,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
     // Add this field
     [Header("Username UI")]
-    [SerializeField] private NetworkObject usernameLabelPrefab;    
+    [SerializeField] private NetworkObject usernameLabelPrefab;
 
     [Header("Health")]
     [SerializeField] private float maxHealth = 100f;
@@ -41,9 +41,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
     [SerializeField] private NetworkObject healthBarPrefab;
     private PlayerHealthBar healthBar;
 
-    // Add this property
     public float MaxHealth => maxHealth;
-
 
     [Networked] public float Health { get; set; }
     [Networked] public bool IsAlive { get; set; }
@@ -54,10 +52,15 @@ public class TopDown2DPlayerController : NetworkBehaviour
     private Vector3 initialSpawnPosition;
     private bool _wasAlive = true;
 
+    [Networked] public int Score { get; set; }
+
     private Vector2 _moveInput;
     private Vector2 _lookInput;
     private int fireCooldownTicks;
     private int lastFireTick = -999999;
+
+    // Add this variable to TopDown2DPlayerController
+    private FusionDemoSpawnerHost _spawnerHost;
 
     #endregion
 
@@ -68,6 +71,9 @@ public class TopDown2DPlayerController : NetworkBehaviour
         initialSpawnPosition = transform.position;
         originalColor = spriteRenderer.material.color;
 
+        // Add this line to find the spawner host
+        _spawnerHost = FindFirstObjectByType<FusionDemoSpawnerHost>();
+
         if (cam == null)
             cam = Camera.main;
 
@@ -75,6 +81,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
         {
             Health = maxHealth;
             IsAlive = true;
+            Score = 0; // Initialize score to 0
 
             // Create health bar
             if (healthBarPrefab)
@@ -146,23 +153,32 @@ public class TopDown2DPlayerController : NetworkBehaviour
             _wasAlive = IsAlive;
             spriteRenderer.enabled = IsAlive;
             circleCollider.enabled = IsAlive;
+
+            // Reset color when alive state changes
+            if (IsAlive) spriteRenderer.material.color = originalColor;
         }
 
-        // Handle damage flash effect
+        // Handle damage flash effect - REMOVED Runner.IsForward check
         if (damageFlashTimer.IsRunning)
         {
             if (damageFlashTimer.Expired(Runner))
             {
                 spriteRenderer.material.color = originalColor;
             }
-            else if (Runner.IsForward)
+            else
             {
+                // Apply flash color on ALL clients
                 spriteRenderer.material.color = Color.Lerp(
                     originalColor,
                     damageFlashColor,
                     damageFlashTimer.RemainingTime(Runner) ?? 0f
                 );
             }
+        }
+        // Added: Ensure color reset when timer is not running
+        else if (IsAlive)
+        {
+            spriteRenderer.material.color = originalColor;
         }
     }
 
@@ -266,17 +282,24 @@ public class TopDown2DPlayerController : NetworkBehaviour
     }
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-    public void RPC_TakeDamage(float damage)
+    public void RPC_TakeDamage(float damage, PlayerRef attackerRef) // Add attackerRef parameter
     {
         if (!IsAlive) return;
 
         Health -= damage;
-
-        // Show damage effect
         damageFlashTimer = TickTimer.CreateFromSeconds(Runner, damageFlashDuration);
 
         if (Health <= 0)
         {
+            // Attribute kill to attacker
+            if (attackerRef != PlayerRef.None && attackerRef != Object.InputAuthority)
+            {
+                if (Runner.TryGetPlayerObject(attackerRef, out var attackerObject))
+                {
+                    var attacker = attackerObject.GetComponent<TopDown2DPlayerController>();
+                    if (attacker != null) attacker.Score++;
+                }
+            }
             Die();
         }
     }
@@ -299,7 +322,22 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
         Health = maxHealth;
         IsAlive = true;
-        transform.position = initialSpawnPosition;
+
+        // Modified respawn position logic:
+        Vector3 respawnPosition = initialSpawnPosition;
+
+        if (_spawnerHost != null)
+        {
+            Transform spawnPoint = _spawnerHost.GetRandomSpawnPoint();
+            if (spawnPoint != null)
+            {
+                // Add random offset similar to initial spawn
+                Vector2 randomPos = Random.insideUnitCircle * 2;
+                respawnPosition = spawnPoint.position + new Vector3(randomPos.x, randomPos.y, 0);
+            }
+        }
+
+        transform.position = respawnPosition;
         damageFlashTimer = TickTimer.None;
     }
 

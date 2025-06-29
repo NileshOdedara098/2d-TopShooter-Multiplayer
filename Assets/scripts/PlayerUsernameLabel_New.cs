@@ -80,5 +80,10 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
 
         // Update position
         transform.position = playerController.transform.position + offset;
+
+        // Update text to include score
+        string username = _username.ToString();
+        int score = playerController.Score;
+        _usernameText.SetText($"{username} [Score:{score}]");
     }
 }
