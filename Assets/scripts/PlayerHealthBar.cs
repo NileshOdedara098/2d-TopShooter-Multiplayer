@@ -4,6 +4,7 @@ using UnityEngine.UI;
 
 public class PlayerHealthBar : NetworkBehaviour
 {
+    [SerializeField] private Canvas canvasRef;
     [SerializeField] private Slider healthSlider;
     [SerializeField] private Gradient healthGradient;
     [SerializeField] private Image healthFill;
@@ -32,6 +33,7 @@ public class PlayerHealthBar : NetworkBehaviour
             healthSlider.value = lastKnownHealth;
             healthFill.color = healthGradient.Evaluate(1f);
         }
+        canvasRef.worldCamera = Camera.main;
     }
 
     public override void Render()

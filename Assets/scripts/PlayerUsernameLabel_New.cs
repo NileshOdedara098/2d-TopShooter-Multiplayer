@@ -8,6 +8,7 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
 
     [Networked] private NetworkObject Player { get; set; }
 
+    [SerializeField] private Canvas _canvas;
     [SerializeField] private TMP_Text _usernameText;
     [SerializeField] private Vector3 offset = new Vector3(0, 1.5f, 0);
 
@@ -42,6 +43,7 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
         }
 
         // Initialize text
+        _canvas.worldCamera = Camera.main;
         _usernameText.SetText(_username.ToString());
         _lastUsername = _username.ToString();
     }

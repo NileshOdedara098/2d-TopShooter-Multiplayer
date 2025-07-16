@@ -5,11 +5,20 @@ using UnityEngine;
 
 public class TopDown2DPlayerController : NetworkBehaviour
 {
+
     #region Variables
 
     [Header("Apperance")]
-    public SpriteRenderer spriteRenderer;
+    public SpriteRenderer[] spriteRenderer;
     public GameObject deathEffectPrefab;
+    [Networked] private Vector4 ClothColorVector { get; set; }
+    [Networked] private bool IsColorSet { get; set; }
+    private Color[] _baseColors;
+    public Color ClothColor
+    {
+        get => new Color(ClothColorVector.x, ClothColorVector.y, ClothColorVector.z, ClothColorVector.w);
+        set => ClothColorVector = new Vector4(value.r, value.g, value.b, value.a);
+    }
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5f;
@@ -48,7 +57,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
     [Networked] private TickTimer respawnTimer { get; set; }
     [Networked] private TickTimer damageFlashTimer { get; set; }
 
-    private Color originalColor;
+    private Color[] originalColor;
     private Vector3 initialSpawnPosition;
     private bool _wasAlive = true;
 
@@ -69,13 +78,32 @@ public class TopDown2DPlayerController : NetworkBehaviour
     public override void Spawned()
     {
         initialSpawnPosition = transform.position;
-        originalColor = spriteRenderer.material.color;
 
         // Add this line to find the spawner host
         _spawnerHost = FindFirstObjectByType<FusionDemoSpawnerHost>();
 
         if (cam == null)
             cam = Camera.main;
+
+
+        // Initialize base colors array
+        _baseColors = new Color[spriteRenderer.Length];
+        for (int i = 0; i < spriteRenderer.Length; i++)
+        {
+            _baseColors[i] = spriteRenderer[i].material.color;
+        }
+
+        // Server: Set random DARK cloth color if not already set
+        if (Runner.IsServer && !IsColorSet)
+        {
+            // Generate darker shades (lower value/brightness)
+            float hue = Random.value;
+            float saturation = Random.Range(0.7f, 1f);  // Higher saturation
+            float value = Random.Range(0.2f, 0.5f);     // Lower value = darker
+
+            ClothColor = Color.HSVToRGB(hue, saturation, value);
+            IsColorSet = true;
+        }
 
         if (Runner.IsServer)
         {
@@ -133,11 +161,12 @@ public class TopDown2DPlayerController : NetworkBehaviour
             // Calculate cooldown ticks based on runner tick rate
             fireCooldownTicks = Mathf.CeilToInt(fireCooldownSeconds * Runner.TickRate);
         }
-        //else
-        //{
-        //    // Set red color for other players
-        //    spriteRenderer.material.color = Color.blue;
-        //}
+
+        // Store original color
+        for (int i = 0; i < originalColor.Length; ++i)
+        {
+            originalColor[i] = spriteRenderer[i].material.color;
+        }
 
         // Force initial visual update
         _wasAlive = !IsAlive;
@@ -147,38 +176,53 @@ public class TopDown2DPlayerController : NetworkBehaviour
     {
         base.Render();
 
-        // Update alive state visuals
+        // Update cloth color before processing visuals
+        if (spriteRenderer.Length > 1)
+        {
+            _baseColors[1] = ClothColor;
+        }
+
+        // Alive state changed
         if (_wasAlive != IsAlive)
         {
             _wasAlive = IsAlive;
-            spriteRenderer.enabled = IsAlive;
+            for (int i = 0; i < spriteRenderer.Length; ++i)
+            {
+                spriteRenderer[i].enabled = IsAlive;
+                if (IsAlive) spriteRenderer[i].material.color = _baseColors[i];
+            }
             circleCollider.enabled = IsAlive;
-
-            // Reset color when alive state changes
-            if (IsAlive) spriteRenderer.material.color = originalColor;
         }
 
-        // Handle damage flash effect - REMOVED Runner.IsForward check
+        // Damage flash effect
         if (damageFlashTimer.IsRunning)
         {
             if (damageFlashTimer.Expired(Runner))
             {
-                spriteRenderer.material.color = originalColor;
+                for (int i = 0; i < spriteRenderer.Length; ++i)
+                {
+                    spriteRenderer[i].material.color = _baseColors[i];
+                }
             }
             else
             {
-                // Apply flash color on ALL clients
-                spriteRenderer.material.color = Color.Lerp(
-                    originalColor,
-                    damageFlashColor,
-                    damageFlashTimer.RemainingTime(Runner) ?? 0f
-                );
+                for (int i = 0; i < spriteRenderer.Length; ++i)
+                {
+                    spriteRenderer[i].material.color = Color.Lerp(
+                        _baseColors[i],
+                        damageFlashColor,
+                        damageFlashTimer.RemainingTime(Runner) ?? 0f
+                    );
+                }
             }
         }
-        // Added: Ensure color reset when timer is not running
+        // Reset color when no damage flash
         else if (IsAlive)
         {
-            spriteRenderer.material.color = originalColor;
+            for (int i = 0; i < spriteRenderer.Length; ++i)
+            {
+                spriteRenderer[i].material.color = _baseColors[i];
+            }
         }
     }
 
