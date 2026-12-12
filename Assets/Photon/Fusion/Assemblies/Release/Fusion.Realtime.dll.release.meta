@@ -1,14 +1,7 @@
 fileFormatVersion: 2
-guid: 19c90ada393fb7a43a0bef94160d5589
+guid: ffffad6caf588a6489b49e332227d0e4
 DefaultImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 267958
-  packageName: Photon Fusion
-  packageVersion: 2.0.6
-  assetPath: Assets/Photon/Fusion/Assemblies/Release/Fusion.Realtime.dll.release
-  uploadId: 755233
