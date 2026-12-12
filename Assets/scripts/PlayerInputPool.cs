@@ -8,23 +8,25 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
 {
     public static PlayerInputPool instance = null;
     public TopDownMovement _inputActions;
+    private Camera _cachedCamera;
 
     private void Awake()
     {
-        if (instance == null)
-        {
-            instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
-
-        Debug.Log("PlayerSpawner.Awake() called");
+        instance = this;
         _inputActions = new TopDownMovement();
         _inputActions.Enable();
+    }
+
+    private void OnDestroy()
+    {
+        if (instance == this)
+        {
+            instance = null;
+        }
+
+        _inputActions?.Disable();
+        _inputActions?.Dispose();
+        _inputActions = null;
     }
 
     public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
@@ -33,21 +35,34 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
 
     public void OnInput(NetworkRunner runner, NetworkInput input)
     {
+        if (_inputActions == null) return;
+
         Vector2 move = _inputActions.Player.Move.ReadValue<Vector2>();
 
-        // Calculate look direction locally using player's position and mouse position
-        Vector2 mouseScreen = _inputActions.Player.Look.ReadValue<Vector2>();
-        Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(
-            new Vector3(mouseScreen.x, mouseScreen.y, -Camera.main.transform.position.z)
-        );
+        if (_cachedCamera == null)
+        {
+            _cachedCamera = Camera.main;
+            if (_cachedCamera == null)
+            {
+                _cachedCamera = FindFirstObjectByType<Camera>();
+            }
+        }
 
-        // Get local player's position
+        // Calculate look direction locally using player's position and mouse position
         Vector2 lookDirection = Vector2.zero;
         var localPlayer = runner.GetPlayerObject(runner.LocalPlayer);
-        if (localPlayer != null)
+        if (localPlayer != null && _cachedCamera != null)
         {
-            // Calculate normalized direction vector
-            lookDirection = (mouseWorld - localPlayer.transform.position).normalized;
+            Vector2 mouseScreen = _inputActions.Player.Look.ReadValue<Vector2>();
+            Vector3 mouseWorld = _cachedCamera.ScreenToWorldPoint(
+                new Vector3(mouseScreen.x, mouseScreen.y, -_cachedCamera.transform.position.z)
+            );
+
+            Vector2 toMouse = (Vector2)(mouseWorld - localPlayer.transform.position);
+            if (toMouse.sqrMagnitude > 0.0001f)
+            {
+                lookDirection = toMouse.normalized;
+            }
         }
 
         bool fire = _inputActions.Player.Fire.IsPressed(); // or WasPressedThisFrame()
