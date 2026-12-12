@@ -214,7 +214,10 @@ public class TopDown2DPlayerController : NetworkBehaviour
                 spriteRenderer[i].enabled = IsAlive;
                 if (IsAlive) spriteRenderer[i].material.color = _baseColors[i];
             }
-            circleCollider.enabled = IsAlive;
+            if (circleCollider != null)
+            {
+                circleCollider.enabled = IsAlive;
+            }
         }
 
         // Damage flash effect
@@ -372,6 +375,10 @@ public class TopDown2DPlayerController : NetworkBehaviour
     private void Die()
     {
         IsAlive = false;
+        if (circleCollider != null)
+        {
+            circleCollider.enabled = false;
+        }
         respawnTimer = TickTimer.CreateFromSeconds(Runner, respawnTime);
 
         // Show death effect
@@ -387,6 +394,10 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
         Health = maxHealth;
         IsAlive = true;
+        if (circleCollider != null)
+        {
+            circleCollider.enabled = true;
+        }
 
         // Modified respawn position logic:
         Vector3 respawnPosition = initialSpawnPosition;
