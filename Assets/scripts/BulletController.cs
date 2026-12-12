@@ -10,22 +10,26 @@ public class BulletController : NetworkBehaviour
 
     [SerializeField] private float damage = 20f;
 
-    private float timer;
     [Networked] public PlayerRef OwnerPlayerRef { get; set; } // Networked owner reference
-    private float spawnTime;
+    [Networked] private TickTimer _lifeTimer { get; set; }
+    [Networked] private TickTimer _selfHitGraceTimer { get; set; }
 
     public override void Spawned()
     {
-        timer = 0f;
-        spawnTime = Runner.SimulationTime;
+        if (Object.HasStateAuthority)
+        {
+            _lifeTimer = TickTimer.CreateFromSeconds(Runner, lifeTime);
+            _selfHitGraceTimer = selfHitGracePeriod > 0f
+                ? TickTimer.CreateFromSeconds(Runner, selfHitGracePeriod)
+                : TickTimer.None;
+        }
     }
 
     public override void FixedUpdateNetwork()
     {
         transform.Translate(-Vector3.left * speed * Runner.DeltaTime, Space.Self);
 
-        timer += Runner.DeltaTime;
-        if (timer >= lifeTime)
+        if (Object.HasStateAuthority && _lifeTimer.Expired(Runner))
         {
             Runner.Despawn(Object);
         }
@@ -33,12 +37,11 @@ public class BulletController : NetworkBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!Runner.IsServer) return;
-        float timeSinceSpawn = Runner.SimulationTime - spawnTime;
+        if (Object == null || !Object.IsValid || !Object.HasStateAuthority) return;
 
         if (other.CompareTag("Player"))
         {
-            if (IsOwnerPlayer(other) && timeSinceSpawn < selfHitGracePeriod) return;
+            if (IsOwnerPlayer(other) && !_selfHitGraceTimer.ExpiredOrNotRunning(Runner)) return;
 
             var player = other.GetComponent<TopDown2DPlayerController>();
             if (player != null)
