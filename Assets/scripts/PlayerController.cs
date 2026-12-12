@@ -57,7 +57,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
     [Networked] private TickTimer respawnTimer { get; set; }
     [Networked] private TickTimer damageFlashTimer { get; set; }
 
-    private Color[] originalColor;
     private Vector3 initialSpawnPosition;
     private bool _wasAlive = true;
 
@@ -87,10 +86,14 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
 
         // Initialize base colors array
-        _baseColors = new Color[spriteRenderer.Length];
-        for (int i = 0; i < spriteRenderer.Length; i++)
+        int spriteCount = spriteRenderer != null ? spriteRenderer.Length : 0;
+        _baseColors = new Color[spriteCount];
+        for (int i = 0; i < spriteCount; i++)
         {
-            _baseColors[i] = spriteRenderer[i].material.color;
+            if (spriteRenderer[i] != null)
+            {
+                _baseColors[i] = spriteRenderer[i].material.color;
+            }
         }
 
         // Server: Set random DARK cloth color if not already set
@@ -160,12 +163,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
             // Calculate cooldown ticks based on runner tick rate
             fireCooldownTicks = Mathf.CeilToInt(fireCooldownSeconds * Runner.TickRate);
-        }
-
-        // Store original color
-        for (int i = 0; i < originalColor.Length; ++i)
-        {
-            originalColor[i] = spriteRenderer[i].material.color;
         }
 
         // Force initial visual update
