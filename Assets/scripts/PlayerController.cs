@@ -402,19 +402,12 @@ public class TopDown2DPlayerController : NetworkBehaviour
             circleCollider.enabled = true;
         }
 
-        // Modified respawn position logic:
-        Vector3 respawnPosition = initialSpawnPosition;
-
-        if (_spawnerHost != null)
-        {
-            Transform spawnPoint = _spawnerHost.GetRandomSpawnPoint();
-            if (spawnPoint != null)
-            {
-                // Add random offset similar to initial spawn
-                Vector2 randomPos = Random.insideUnitCircle * 2;
-                respawnPosition = spawnPoint.position + new Vector3(randomPos.x, randomPos.y, 0);
-            }
-        }
+        float clearanceRadius = circleCollider != null
+            ? circleCollider.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y))
+            : 0.95f;
+        Vector3 respawnPosition = _spawnerHost != null
+            ? _spawnerHost.GetSafeSpawnPosition(clearanceRadius, obstacleLayer.value, initialSpawnPosition)
+            : initialSpawnPosition;
 
         transform.position = respawnPosition;
         damageFlashTimer = TickTimer.None;

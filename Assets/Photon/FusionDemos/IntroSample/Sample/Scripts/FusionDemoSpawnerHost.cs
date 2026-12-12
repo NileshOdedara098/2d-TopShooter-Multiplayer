@@ -33,14 +33,16 @@ namespace FusionDemo
             }
         }
 
+        private const float SpawnOffsetRadius = 2f;
+        private const float DefaultSpawnClearanceRadius = 0.95f;
+        private const int SpawnPositionAttempts = 8;
+
         // Spawns the avatar for the player with the specified skin and username.
         private void SpawnPlayerPrefab(NetworkPrefabId avatarSkin, PlayerRef inputAuth, string username)
         {
             NetworkObject avatar;
 
-            var randomPos = Random.onUnitSphere * 2;
-            randomPos.y = 0;
-            var pos = _spawnPoint[Random.Range(0, _spawnPoint.Length)].position + randomPos;
+            Vector3 pos = GetSafeSpawnPosition();
 
             // Check if the avatar skin is not the default one
             if (avatarSkin != default)
@@ -135,10 +137,46 @@ namespace FusionDemo
         // Add this method to the FusionDemoSpawnerHost class
         public Transform GetRandomSpawnPoint()
         {
-            if (_spawnPoint.Length == 0)
+            if (_spawnPoint == null || _spawnPoint.Length == 0)
                 return null;
 
             return _spawnPoint[Random.Range(0, _spawnPoint.Length)];
+        }
+
+        /// <summary>
+        /// Returns a 2D XY spawn position near a configured spawn point, avoiding obstacles when possible.
+        /// </summary>
+        public Vector3 GetSafeSpawnPosition(float clearanceRadius = DefaultSpawnClearanceRadius, int obstacleMask = 0, Vector3 fallbackPosition = default)
+        {
+            if (_spawnPoint == null || _spawnPoint.Length == 0)
+            {
+                return fallbackPosition;
+            }
+
+            int effectiveMask = obstacleMask != 0 ? obstacleMask : LayerMask.GetMask("Obstacles");
+            Transform selectedPoint = GetRandomSpawnPoint();
+            if (selectedPoint == null)
+            {
+                return fallbackPosition;
+            }
+
+            for (int attempt = 0; attempt < SpawnPositionAttempts; attempt++)
+            {
+                Transform candidatePoint = attempt == 0 ? selectedPoint : GetRandomSpawnPoint();
+                Vector2 offset = Random.insideUnitCircle * SpawnOffsetRadius;
+                Vector3 candidate = new Vector3(
+                    candidatePoint.position.x + offset.x,
+                    candidatePoint.position.y + offset.y,
+                    candidatePoint.position.z
+                );
+
+                if (effectiveMask == 0 || !Physics2D.OverlapCircle(candidate, clearanceRadius, effectiveMask))
+                {
+                    return candidate;
+                }
+            }
+
+            return new Vector3(selectedPoint.position.x, selectedPoint.position.y, selectedPoint.position.z);
         }
     }
 }
