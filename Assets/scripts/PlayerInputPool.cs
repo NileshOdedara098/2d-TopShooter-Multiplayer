@@ -3,6 +3,7 @@ using Fusion.Sockets;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
 {
@@ -42,26 +43,7 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
         if (_inputActions == null) return;
 
         Vector2 move = _inputActions.Player.Move.ReadValue<Vector2>();
-
-        Camera activeCamera = ResolveActiveCamera();
-
-        // Calculate look direction locally using player's position and mouse position
-        Vector2 lookDirection = Vector2.zero;
-        var localPlayer = runner.GetPlayerObject(runner.LocalPlayer);
-        if (localPlayer != null && activeCamera != null)
-        {
-            Vector2 mouseScreen = _inputActions.Player.Look.ReadValue<Vector2>();
-            Vector3 mouseWorld = activeCamera.ScreenToWorldPoint(
-                new Vector3(mouseScreen.x, mouseScreen.y, -activeCamera.transform.position.z)
-            );
-
-            Vector2 toMouse = (Vector2)(mouseWorld - localPlayer.transform.position);
-            if (toMouse.sqrMagnitude > 0.0001f)
-            {
-                lookDirection = toMouse.normalized;
-            }
-        }
-
+        Vector2 lookDirection = ResolveLookDirection(runner);
         bool fire = _inputActions.Player.Fire.IsPressed(); // or WasPressedThisFrame()
 
         NetworkButtons buttons = default;
@@ -104,6 +86,31 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
     public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
     public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
     public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data) { }
+    private Vector2 ResolveLookDirection(NetworkRunner runner)
+    {
+        InputAction lookAction = _inputActions.Player.Look;
+        Vector2 rawLook = lookAction.ReadValue<Vector2>();
+        InputControl activeControl = lookAction.activeControl;
+
+        if (activeControl != null && !(activeControl.device is Pointer))
+        {
+            return rawLook.sqrMagnitude > 0.01f ? rawLook.normalized : Vector2.zero;
+        }
+
+        Camera activeCamera = ResolveActiveCamera();
+        var localPlayer = runner != null ? runner.GetPlayerObject(runner.LocalPlayer) : null;
+        if (localPlayer == null || activeCamera == null)
+        {
+            return Vector2.zero;
+        }
+
+        Vector3 mouseWorld = activeCamera.ScreenToWorldPoint(
+            new Vector3(rawLook.x, rawLook.y, -activeCamera.transform.position.z)
+        );
+        Vector2 toMouse = (Vector2)(mouseWorld - localPlayer.transform.position);
+        return toMouse.sqrMagnitude > 0.0001f ? toMouse.normalized : Vector2.zero;
+    }
+
     private Camera ResolveActiveCamera()
     {
         if (_cachedCamera != null && _cachedCamera.isActiveAndEnabled)
