@@ -100,7 +100,6 @@ GameObject:
   - component: {fileID: 2409536709413502162}
   - component: {fileID: 4143493511027772741}
   - component: {fileID: 2317316405230632147}
-  - component: {fileID: 9218263837911354171}
   - component: {fileID: -7488887258626752901}
   - component: {fileID: 545011822111207177}
   m_Layer: 8
@@ -280,36 +279,6 @@ MonoBehaviour:
   _Health: 0
   _IsAlive: 0
   _Score: 0
---- !u!114 &9218263837911354171
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5152160775923482205}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 62899f850307741f2a39c98a8b639597, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_Actions: {fileID: -944628639613478452, guid: 68b1fcf6979e4b545ac875f89b9595d5, type: 3}
-  m_NotificationBehavior: 0
-  m_UIInputModule: {fileID: 0}
-  m_DeviceLostEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  m_DeviceRegainedEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  m_ControlsChangedEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  m_ActionEvents: []
-  m_NeverAutoSwitchControlSchemes: 0
-  m_DefaultControlScheme: 
-  m_DefaultActionMap: Player
-  m_SplitScreenIndex: -1
-  m_Camera: {fileID: 0}
 --- !u!114 &-7488887258626752901
 MonoBehaviour:
   m_ObjectHideFlags: 0

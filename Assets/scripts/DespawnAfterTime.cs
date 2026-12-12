@@ -4,17 +4,19 @@ using UnityEngine;
 public class DespawnAfterTime : NetworkBehaviour
 {
     [SerializeField] private float lifeTime = 0.5f; // Match your effect duration
-    private float _timer;
+    [Networked] private TickTimer _despawnTimer { get; set; }
 
     public override void Spawned()
     {
-        _timer = 0f;
+        if (Object.HasStateAuthority)
+        {
+            _despawnTimer = TickTimer.CreateFromSeconds(Runner, lifeTime);
+        }
     }
 
     public override void FixedUpdateNetwork()
     {
-        _timer += Runner.DeltaTime;
-        if (_timer >= lifeTime && Runner.IsServer)
+        if (Object.HasStateAuthority && _despawnTimer.Expired(Runner))
         {
             Runner.Despawn(Object);
         }

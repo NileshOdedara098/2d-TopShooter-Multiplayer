@@ -14,7 +14,7 @@ namespace FusionDemo
         [SerializeField] private NetworkPrefabRef _baseAvatar;
 
         [SerializeField] private Transform[] _spawnPoint;
-        [Networked, Capacity(4)] private NetworkDictionary<PlayerRef, NetworkObject> _playersAvatar => default;
+        [Networked, Capacity(20)] private NetworkDictionary<PlayerRef, NetworkObject> _playersAvatar => default;
 
         public override void Spawned()
         {

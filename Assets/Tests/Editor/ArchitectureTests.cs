@@ -28,7 +28,11 @@ namespace Game2dTopShooterMultiplayer.Tests.EditMode
         public void RuntimeScripts_HaveAtMostOneMonoBehaviourPerFile_MatchingFileName()
         {
             string scriptsDir = Path.Combine(Application.dataPath, "Scripts");
-            if (!Directory.Exists(scriptsDir)) Assert.Inconclusive("No Assets/Scripts directory found.");
+            if (!Directory.Exists(scriptsDir))
+            {
+                scriptsDir = Path.Combine(Application.dataPath, "scripts");
+            }
+            if (!Directory.Exists(scriptsDir)) Assert.Inconclusive("No Assets/Scripts or Assets/scripts directory found.");
 
             var mbRegex = new Regex(@"\bclass\s+(\w+)\s*:\s*[^{]*\bMonoBehaviour\b", RegexOptions.Compiled);
             foreach (string file in Directory.GetFiles(scriptsDir, "*.cs", SearchOption.AllDirectories))

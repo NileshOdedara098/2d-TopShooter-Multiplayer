@@ -33,7 +33,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
     [SerializeField] private Transform firePoint;
     [SerializeField] private NetworkObject bulletPrefab;
     [SerializeField] private float fireCooldownSeconds = 0.2f;
-    [SerializeField] private float bulletSpeed = 10f;
 
     // Add this field
     [Header("Username UI")]
@@ -70,6 +69,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
     // Add this variable to TopDown2DPlayerController
     private FusionDemoSpawnerHost _spawnerHost;
+    private NetworkTransform _networkTransform;
 
     #endregion
 
@@ -81,6 +81,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
         // Add this line to find the spawner host
         _spawnerHost = FindFirstObjectByType<FusionDemoSpawnerHost>();
+        _networkTransform = GetComponent<NetworkTransform>();
 
         if (cam == null)
             cam = Camera.main;
@@ -93,7 +94,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
         {
             if (spriteRenderer[i] != null)
             {
-                _baseColors[i] = spriteRenderer[i].material.color;
+                _baseColors[i] = spriteRenderer[i].color;
             }
         }
 
@@ -203,7 +204,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
         base.Render();
 
         // Update cloth color before processing visuals
-        if (spriteRenderer.Length > 1)
+        if (IsColorSet && spriteRenderer != null && spriteRenderer.Length > 1 && _baseColors != null && _baseColors.Length > 1)
         {
             _baseColors[1] = ClothColor;
         }
@@ -212,10 +213,19 @@ public class TopDown2DPlayerController : NetworkBehaviour
         if (_wasAlive != IsAlive)
         {
             _wasAlive = IsAlive;
-            for (int i = 0; i < spriteRenderer.Length; ++i)
+            if (spriteRenderer != null)
             {
-                spriteRenderer[i].enabled = IsAlive;
-                if (IsAlive) spriteRenderer[i].material.color = _baseColors[i];
+                for (int i = 0; i < spriteRenderer.Length; ++i)
+                {
+                    if (spriteRenderer[i] != null)
+                    {
+                        spriteRenderer[i].enabled = IsAlive;
+                    }
+                }
+            }
+            if (IsAlive)
+            {
+                ApplySpriteColors();
             }
             if (circleCollider != null)
             {
@@ -228,30 +238,34 @@ public class TopDown2DPlayerController : NetworkBehaviour
         {
             if (damageFlashTimer.Expired(Runner))
             {
-                for (int i = 0; i < spriteRenderer.Length; ++i)
-                {
-                    spriteRenderer[i].material.color = _baseColors[i];
-                }
+                ApplySpriteColors();
             }
             else
             {
-                for (int i = 0; i < spriteRenderer.Length; ++i)
-                {
-                    spriteRenderer[i].material.color = Color.Lerp(
-                        _baseColors[i],
-                        damageFlashColor,
-                        damageFlashTimer.RemainingTime(Runner) ?? 0f
-                    );
-                }
+                float remaining = damageFlashTimer.RemainingTime(Runner) ?? 0f;
+                float flashT = damageFlashDuration > 0f ? Mathf.Clamp01(remaining / damageFlashDuration) : 0f;
+                ApplySpriteColors(flashT);
             }
         }
         // Reset color when no damage flash
         else if (IsAlive)
         {
-            for (int i = 0; i < spriteRenderer.Length; ++i)
-            {
-                spriteRenderer[i].material.color = _baseColors[i];
-            }
+            ApplySpriteColors();
+        }
+    }
+
+    private void ApplySpriteColors(float flashT = 0f)
+    {
+        if (spriteRenderer == null || _baseColors == null) return;
+
+        int count = Mathf.Min(spriteRenderer.Length, _baseColors.Length);
+        for (int i = 0; i < count; i++)
+        {
+            if (spriteRenderer[i] == null) continue;
+
+            spriteRenderer[i].color = flashT > 0f
+                ? Color.Lerp(_baseColors[i], damageFlashColor, flashT)
+                : _baseColors[i];
         }
     }
 
@@ -261,14 +275,13 @@ public class TopDown2DPlayerController : NetworkBehaviour
     {
         if (GetInput<NetworkInputData>(out var input))
         {
+            bool fireJustPressed = input.Buttons.WasPressed(_previousButtons, 0);
+            _previousButtons = input.Buttons;
+
             if (IsAlive) // Only process input if alive
             {
-
                 _moveInput = input.Movement;
                 _lookInput = input.Look;
-
-                bool fireJustPressed = input.Buttons.WasPressed(_previousButtons, 0);
-                _previousButtons = input.Buttons;
 
                 MovePlayer(_moveInput);
                 RotateToLook(_lookInput);
@@ -287,31 +300,32 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
     private void MovePlayer(Vector2 direction)
     {
-        if (direction.sqrMagnitude > 1)
+        if (direction.sqrMagnitude > 1f)
             direction.Normalize();
 
+        Vector2 currentPos = transform.position;
         Vector2 movement = direction * moveSpeed * Runner.DeltaTime;
-        Vector2 newPosition = (Vector2)transform.position + movement;
+        Vector2 newPosition = currentPos + movement;
 
-        // Precise collision detection
+        // Precise collision detection with axis sliding against original position
         if (!DetectCollision(newPosition))
         {
             transform.position = newPosition;
         }
         else
         {
-            // Try horizontal movement only
-            Vector2 horizontalPos = new Vector2(newPosition.x, transform.position.y);
+            Vector2 horizontalPos = new Vector2(newPosition.x, currentPos.y);
             if (!DetectCollision(horizontalPos))
             {
                 transform.position = horizontalPos;
             }
-
-            // Try vertical movement only
-            Vector2 verticalPos = new Vector2(transform.position.x, newPosition.y);
-            if (!DetectCollision(verticalPos))
+            else
             {
-                transform.position = verticalPos;
+                Vector2 verticalPos = new Vector2(currentPos.x, newPosition.y);
+                if (!DetectCollision(verticalPos))
+                {
+                    transform.position = verticalPos;
+                }
             }
         }
     }
@@ -320,8 +334,10 @@ public class TopDown2DPlayerController : NetworkBehaviour
     {
         if (circleCollider == null) return false;
 
-        float radius = circleCollider.radius * (1 - collisionOffset);
-        return Physics2D.OverlapCircle(position, radius, obstacleLayer);
+        float maxScale = Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
+        float radius = circleCollider.radius * maxScale * (1f - collisionOffset);
+        Vector2 worldOffset = transform.rotation * Vector2.Scale(circleCollider.offset, (Vector2)transform.lossyScale);
+        return Physics2D.OverlapCircle(position + worldOffset, radius, obstacleLayer);
     }
 
     private void RotateToLook(Vector2 direction)
@@ -378,6 +394,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
     private void Die()
     {
         IsAlive = false;
+        damageFlashTimer = TickTimer.None;
         if (circleCollider != null)
         {
             circleCollider.enabled = false;
@@ -409,7 +426,14 @@ public class TopDown2DPlayerController : NetworkBehaviour
             ? _spawnerHost.GetSafeSpawnPosition(clearanceRadius, obstacleLayer.value, initialSpawnPosition)
             : initialSpawnPosition;
 
-        transform.position = respawnPosition;
+        if (_networkTransform != null)
+        {
+            _networkTransform.Teleport(respawnPosition);
+        }
+        else
+        {
+            transform.position = respawnPosition;
+        }
         damageFlashTimer = TickTimer.None;
         _fireCooldownTimer = TickTimer.None;
     }

@@ -14,6 +14,7 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
 
     private TopDown2DPlayerController playerController;
     private string _lastUsername = "";
+    private int _lastScore = int.MinValue;
 
     public void Initialize(NetworkObject player)
     {
@@ -45,21 +46,29 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
             playerController = controller;
         }
 
-        // Initialize text
-        _canvas.worldCamera = Camera.main;
-        _usernameText.SetText(_username.ToString());
-        _lastUsername = _username.ToString();
+        if (_canvas != null)
+        {
+            _canvas.worldCamera = Camera.main;
+        }
+
+        if (_usernameText != null)
+        {
+            _lastUsername = _username.ToString();
+            if (playerController != null)
+            {
+                _lastScore = playerController.Score;
+                _usernameText.SetText($"{_lastUsername} [Score:{_lastScore}]");
+            }
+            else
+            {
+                _usernameText.SetText(_lastUsername);
+            }
+        }
     }
 
     public override void Render()
     {
-        // Update text if username changed
-        string currentUsername = _username.ToString();
-        if (currentUsername != _lastUsername)
-        {
-            _usernameText.SetText(currentUsername);
-            _lastUsername = currentUsername;
-        }
+        if (_usernameText == null) return;
 
         if (playerController == null)
         {
@@ -86,9 +95,14 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
         // Update position
         transform.position = playerController.transform.position + offset;
 
-        // Update text to include score
-        string username = _username.ToString();
+        // Update text only when username or score changed
+        string currentUsername = _username.ToString();
         int score = playerController.Score;
-        _usernameText.SetText($"{username} [Score:{score}]");
+        if (currentUsername != _lastUsername || score != _lastScore)
+        {
+            _lastUsername = currentUsername;
+            _lastScore = score;
+            _usernameText.SetText($"{currentUsername} [Score:{score}]");
+        }
     }
 }
