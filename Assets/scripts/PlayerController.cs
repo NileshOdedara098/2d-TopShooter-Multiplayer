@@ -56,6 +56,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
     [Networked] public bool IsAlive { get; set; }
     [Networked] private TickTimer respawnTimer { get; set; }
     [Networked] private TickTimer damageFlashTimer { get; set; }
+    [Networked] private TickTimer _fireCooldownTimer { get; set; }
 
     private Vector3 initialSpawnPosition;
     private bool _wasAlive = true;
@@ -64,8 +65,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
     private Vector2 _moveInput;
     private Vector2 _lookInput;
-    private int fireCooldownTicks;
-    private int lastFireTick = -999999;
 
     // Add this variable to TopDown2DPlayerController
     private FusionDemoSpawnerHost _spawnerHost;
@@ -151,18 +150,24 @@ public class TopDown2DPlayerController : NetworkBehaviour
             }
         }
 
+        if (circleCollider == null)
+            circleCollider = GetComponent<CircleCollider2D>();
+
+        var rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.bodyType = RigidbodyType2D.Kinematic; // Disable physics movement on all peers
+            rb.gravityScale = 0f;
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+        }
+
         if (Object.HasInputAuthority)
         {
             // Set camera target
             var cineCam = FindAnyObjectByType<CinemachineCamera>();
             if (cineCam != null)
                 cineCam.Target.TrackingTarget = this.transform;
-
-            circleCollider = GetComponent<CircleCollider2D>();
-            GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic; // Disable physics movement
-
-            // Calculate cooldown ticks based on runner tick rate
-            fireCooldownTicks = Mathf.CeilToInt(fireCooldownSeconds * Runner.TickRate);
         }
 
         // Force initial visual update
@@ -312,14 +317,18 @@ public class TopDown2DPlayerController : NetworkBehaviour
         if (!Runner.IsServer)
             return;
 
-        int currentTick = Runner.Tick.Raw;
-        if (currentTick - lastFireTick < fireCooldownTicks)
+        if (!_fireCooldownTimer.ExpiredOrNotRunning(Runner))
             return;
 
-        lastFireTick = currentTick;
-        // Example spawn code in player weapon script
+        _fireCooldownTimer = fireCooldownSeconds > 0f
+            ? TickTimer.CreateFromSeconds(Runner, fireCooldownSeconds)
+            : TickTimer.None;
+
         var bullet = Runner.Spawn(bulletPrefab, firePoint.position, firePoint.rotation);
-        bullet.GetComponent<BulletController>().OwnerPlayerRef = Object.InputAuthority;
+        if (bullet != null && bullet.TryGetComponent<BulletController>(out var bulletController))
+        {
+            bulletController.OwnerPlayerRef = Object.InputAuthority;
+        }
     }
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
@@ -380,6 +389,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
         transform.position = respawnPosition;
         damageFlashTimer = TickTimer.None;
+        _fireCooldownTimer = TickTimer.None;
     }
 
     #endregion
