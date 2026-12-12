@@ -9,10 +9,14 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
     public static PlayerInputPool instance = null;
     public TopDownMovement _inputActions;
     private Camera _cachedCamera;
+    private int _lastCameraSearchFrame = -1;
 
     private void Awake()
     {
-        instance = this;
+        if (instance == null)
+        {
+            instance = this;
+        }
         _inputActions = new TopDownMovement();
         _inputActions.Enable();
     }
@@ -39,23 +43,16 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
 
         Vector2 move = _inputActions.Player.Move.ReadValue<Vector2>();
 
-        if (_cachedCamera == null)
-        {
-            _cachedCamera = Camera.main;
-            if (_cachedCamera == null)
-            {
-                _cachedCamera = FindFirstObjectByType<Camera>();
-            }
-        }
+        Camera activeCamera = ResolveActiveCamera();
 
         // Calculate look direction locally using player's position and mouse position
         Vector2 lookDirection = Vector2.zero;
         var localPlayer = runner.GetPlayerObject(runner.LocalPlayer);
-        if (localPlayer != null && _cachedCamera != null)
+        if (localPlayer != null && activeCamera != null)
         {
             Vector2 mouseScreen = _inputActions.Player.Look.ReadValue<Vector2>();
-            Vector3 mouseWorld = _cachedCamera.ScreenToWorldPoint(
-                new Vector3(mouseScreen.x, mouseScreen.y, -_cachedCamera.transform.position.z)
+            Vector3 mouseWorld = activeCamera.ScreenToWorldPoint(
+                new Vector3(mouseScreen.x, mouseScreen.y, -activeCamera.transform.position.z)
             );
 
             Vector2 toMouse = (Vector2)(mouseWorld - localPlayer.transform.position);
@@ -107,8 +104,39 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
     public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
     public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
     public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data) { }
-    public void OnSceneLoadDone(NetworkRunner runner) { }
-    public void OnSceneLoadStart(NetworkRunner runner) { }
+    private Camera ResolveActiveCamera()
+    {
+        if (_cachedCamera != null && _cachedCamera.isActiveAndEnabled)
+        {
+            return _cachedCamera;
+        }
+
+        if (_lastCameraSearchFrame == Time.frameCount)
+        {
+            return null;
+        }
+
+        _lastCameraSearchFrame = Time.frameCount;
+        Camera candidate = Camera.main;
+        if (candidate == null || !candidate.isActiveAndEnabled)
+        {
+            candidate = FindFirstObjectByType<Camera>();
+        }
+        _cachedCamera = (candidate != null && candidate.isActiveAndEnabled) ? candidate : null;
+        return _cachedCamera;
+    }
+
+    public void OnSceneLoadDone(NetworkRunner runner)
+    {
+        _cachedCamera = null;
+        _lastCameraSearchFrame = -1;
+    }
+
+    public void OnSceneLoadStart(NetworkRunner runner)
+    {
+        _cachedCamera = null;
+        _lastCameraSearchFrame = -1;
+    }
     public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
     public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
     public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
