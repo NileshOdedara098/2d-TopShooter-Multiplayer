@@ -101,7 +101,7 @@ public class BulletController : NetworkBehaviour
 
             _hasHit = true;
             transform.position = new Vector3(impactPoint.x, impactPoint.y, transform.position.z);
-            player.RPC_TakeDamage(damage, OwnerPlayerRef);
+            player.TakeDamage(damage, OwnerPlayerRef);
             ProcessHit();
             return true;
         }

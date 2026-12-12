@@ -7,28 +7,18 @@ using UnityEngine.InputSystem;
 
 public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
 {
-    public static PlayerInputPool instance = null;
     public TopDownMovement _inputActions;
     private Camera _cachedCamera;
     private int _lastCameraSearchFrame = -1;
 
     private void Awake()
     {
-        if (instance == null)
-        {
-            instance = this;
-        }
         _inputActions = new TopDownMovement();
         _inputActions.Enable();
     }
 
     private void OnDestroy()
     {
-        if (instance == this)
-        {
-            instance = null;
-        }
-
         _inputActions?.Disable();
         _inputActions?.Dispose();
         _inputActions = null;
@@ -92,7 +82,12 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
         Vector2 rawLook = lookAction.ReadValue<Vector2>();
         InputControl activeControl = lookAction.activeControl;
 
-        if (activeControl != null && !(activeControl.device is Pointer))
+        if (activeControl == null)
+        {
+            return Vector2.zero;
+        }
+
+        if (!(activeControl.device is Pointer))
         {
             return rawLook.sqrMagnitude > 0.01f ? rawLook.normalized : Vector2.zero;
         }

@@ -13,21 +13,12 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
     [SerializeField] private Vector3 offset = new Vector3(0, 1.5f, 0);
 
     private TopDown2DPlayerController playerController;
-    private string _lastUsername = "";
+    private NetworkString<_32> _lastNetworkUsername;
     private int _lastScore = int.MinValue;
 
     public void Initialize(NetworkObject player)
     {
         Player = player;
-    }
-
-    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-    public void RPC_SetUsernameLabel(string username)
-    {
-        if (Object.HasStateAuthority)
-        {
-            _username = username;
-        }
     }
 
     /// <summary>
@@ -41,7 +32,7 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
     public override void Spawned()
     {
         // Get player controller reference
-        if (Player != null && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
+        if (Player != null && Player.IsValid && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
         {
             playerController = controller;
         }
@@ -53,15 +44,15 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
 
         if (_usernameText != null)
         {
-            _lastUsername = _username.ToString();
-            if (playerController != null)
+            _lastNetworkUsername = _username;
+            if (playerController != null && playerController.Object != null && playerController.Object.IsValid)
             {
                 _lastScore = playerController.Score;
-                _usernameText.SetText($"{_lastUsername} [Score:{_lastScore}]");
+                _usernameText.SetText($"{_lastNetworkUsername.Value} [Score:{_lastScore}]");
             }
             else
             {
-                _usernameText.SetText(_lastUsername);
+                _usernameText.SetText(_lastNetworkUsername.Value);
             }
         }
     }
@@ -73,7 +64,7 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
         if (playerController == null)
         {
             // Try to get player controller if not set
-            if (Player != null && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
+            if (Player != null && Player.IsValid && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
             {
                 playerController = controller;
             }
@@ -84,7 +75,7 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
             }
         }
 
-        if (playerController.IsAlive == false)
+        if (playerController.Object == null || !playerController.Object.IsValid || !playerController.IsAlive)
         {
             _usernameText.gameObject.SetActive(false);
             return;
@@ -95,14 +86,14 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
         // Update position
         transform.position = playerController.transform.position + offset;
 
-        // Update text only when username or score changed
-        string currentUsername = _username.ToString();
+        // Update text only when username or score changed (zero-alloc compare)
+        NetworkString<_32> currentUsername = _username;
         int score = playerController.Score;
-        if (currentUsername != _lastUsername || score != _lastScore)
+        if (!currentUsername.Equals(_lastNetworkUsername) || score != _lastScore)
         {
-            _lastUsername = currentUsername;
+            _lastNetworkUsername = currentUsername;
             _lastScore = score;
-            _usernameText.SetText($"{currentUsername} [Score:{score}]");
+            _usernameText.SetText($"{currentUsername.Value} [Score:{score}]");
         }
     }
 }

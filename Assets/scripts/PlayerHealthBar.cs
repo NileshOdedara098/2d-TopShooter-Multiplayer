@@ -20,18 +20,9 @@ public class PlayerHealthBar : NetworkBehaviour
         Player = player;
     }
 
-    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-    public void RPC_Initialize(NetworkObject player)
-    {
-        if (Object.HasStateAuthority)
-        {
-            Player = player;
-        }
-    }
-
     public override void Spawned()
     {
-        if (Player != null && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
+        if (Player != null && Player.IsValid && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
         {
             BindPlayerController(controller);
         }
@@ -45,7 +36,7 @@ public class PlayerHealthBar : NetworkBehaviour
     public override void Render()
     {
         // Try to get player controller if not set
-        if (playerController == null && Player != null)
+        if (playerController == null && Player != null && Player.IsValid)
         {
             if (Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
             {
@@ -55,7 +46,7 @@ public class PlayerHealthBar : NetworkBehaviour
 
         if (healthSlider == null) return;
 
-        if (playerController == null || !playerController.IsAlive)
+        if (playerController == null || playerController.Object == null || !playerController.Object.IsValid || !playerController.IsAlive)
         {
             healthSlider.gameObject.SetActive(false);
             return;

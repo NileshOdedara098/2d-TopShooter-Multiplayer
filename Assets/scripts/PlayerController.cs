@@ -22,7 +22,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5f;
-    private Camera cam;
 
     [Header("Collision")]
     [SerializeField] private float collisionOffset = 0.05f;
@@ -63,9 +62,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
     [Networked] public NetworkString<_32> PlayerUsername { get; set; }
     [Networked] private NetworkObject _healthBarObject { get; set; }
     [Networked] private NetworkObject _usernameLabelObject { get; set; }
-
-    private Vector2 _moveInput;
-    private Vector2 _lookInput;
+    [Networked] private NetworkButtons _previousButtons { get; set; }
 
     // Add this variable to TopDown2DPlayerController
     private FusionDemoSpawnerHost _spawnerHost;
@@ -82,10 +79,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
         // Add this line to find the spawner host
         _spawnerHost = FindFirstObjectByType<FusionDemoSpawnerHost>();
         _networkTransform = GetComponent<NetworkTransform>();
-
-        if (cam == null)
-            cam = Camera.main;
-
 
         // Initialize base colors array
         int spriteCount = spriteRenderer != null ? spriteRenderer.Length : 0;
@@ -269,8 +262,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
         }
     }
 
-    private NetworkButtons _previousButtons;
-
     public override void FixedUpdateNetwork()
     {
         if (GetInput<NetworkInputData>(out var input))
@@ -280,11 +271,8 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
             if (IsAlive) // Only process input if alive
             {
-                _moveInput = input.Movement;
-                _lookInput = input.Look;
-
-                MovePlayer(_moveInput);
-                RotateToLook(_lookInput);
+                MovePlayer(input.Movement);
+                RotateToLook(input.Look);
 
                 if (fireJustPressed)
                     Shoot();
@@ -361,22 +349,27 @@ public class TopDown2DPlayerController : NetworkBehaviour
             ? TickTimer.CreateFromSeconds(Runner, fireCooldownSeconds)
             : TickTimer.None;
 
-        var bullet = Runner.Spawn(bulletPrefab, firePoint.position, firePoint.rotation);
-        if (bullet != null && bullet.TryGetComponent<BulletController>(out var bulletController))
-        {
-            bulletController.OwnerPlayerRef = Object.InputAuthority;
-        }
+        Runner.Spawn(
+            bulletPrefab,
+            firePoint.position,
+            firePoint.rotation,
+            onBeforeSpawned: (_, bulletObj) =>
+            {
+                if (bulletObj.TryGetComponent<BulletController>(out var bulletController))
+                {
+                    bulletController.OwnerPlayerRef = Object.InputAuthority;
+                }
+            });
     }
 
-    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-    public void RPC_TakeDamage(float damage, PlayerRef attackerRef) // Add attackerRef parameter
+    public void TakeDamage(float damage, PlayerRef attackerRef)
     {
-        if (!IsAlive) return;
+        if (!Runner.IsServer || !IsAlive) return;
 
-        Health -= damage;
+        Health = Mathf.Max(0f, Health - damage);
         damageFlashTimer = TickTimer.CreateFromSeconds(Runner, damageFlashDuration);
 
-        if (Health <= 0)
+        if (Health <= 0f)
         {
             // Attribute kill to attacker
             if (attackerRef != PlayerRef.None && attackerRef != Object.InputAuthority)

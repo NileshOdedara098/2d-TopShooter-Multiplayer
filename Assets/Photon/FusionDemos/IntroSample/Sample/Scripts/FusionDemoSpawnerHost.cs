@@ -163,6 +163,8 @@ namespace FusionDemo
             for (int attempt = 0; attempt < SpawnPositionAttempts; attempt++)
             {
                 Transform candidatePoint = attempt == 0 ? selectedPoint : GetRandomSpawnPoint();
+                if (candidatePoint == null) continue;
+
                 Vector2 offset = Random.insideUnitCircle * SpawnOffsetRadius;
                 Vector3 candidate = new Vector3(
                     candidatePoint.position.x + offset.x,
