@@ -79,17 +79,27 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
     private Vector2 ResolveLookDirection(NetworkRunner runner)
     {
         InputAction lookAction = _inputActions.Player.Look;
-        Vector2 rawLook = lookAction.ReadValue<Vector2>();
-        InputControl activeControl = lookAction.activeControl;
 
-        if (activeControl == null)
+        // Check stick/hat controls first so stationary Pointer pixel coordinates
+        // never shadow an active Gamepad/Joystick stick deflection.
+        var controls = lookAction.controls;
+        for (int i = 0; i < controls.Count; i++)
         {
-            return Vector2.zero;
+            InputControl control = controls[i];
+            if (control != null && !(control.device is Pointer) && control is InputControl<Vector2> stickControl)
+            {
+                Vector2 stickValue = stickControl.ReadValue();
+                if (stickValue.sqrMagnitude > 0.01f)
+                {
+                    return stickValue.normalized;
+                }
+            }
         }
 
-        if (!(activeControl.device is Pointer))
+        InputControl activeControl = lookAction.activeControl;
+        if (activeControl == null || !(activeControl.device is Pointer) || !(activeControl is InputControl<Vector2> pointerControl))
         {
-            return rawLook.sqrMagnitude > 0.01f ? rawLook.normalized : Vector2.zero;
+            return Vector2.zero;
         }
 
         Camera activeCamera = ResolveActiveCamera();
@@ -99,8 +109,9 @@ public class PlayerInputPool : MonoBehaviour, INetworkRunnerCallbacks
             return Vector2.zero;
         }
 
+        Vector2 pointerScreen = pointerControl.ReadValue();
         Vector3 mouseWorld = activeCamera.ScreenToWorldPoint(
-            new Vector3(rawLook.x, rawLook.y, -activeCamera.transform.position.z)
+            new Vector3(pointerScreen.x, pointerScreen.y, -activeCamera.transform.position.z)
         );
         Vector2 toMouse = (Vector2)(mouseWorld - localPlayer.transform.position);
         return toMouse.sqrMagnitude > 0.0001f ? toMouse.normalized : Vector2.zero;
