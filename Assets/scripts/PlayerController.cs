@@ -48,7 +48,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
     // Add this field
     [Header("Health Bar UI")]
     [SerializeField] private NetworkObject healthBarPrefab;
-    private PlayerHealthBar healthBar;
 
     public float MaxHealth => maxHealth;
 
@@ -63,6 +62,8 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
     [Networked] public int Score { get; set; }
     [Networked] public NetworkString<_32> PlayerUsername { get; set; }
+    [Networked] private NetworkObject _healthBarObject { get; set; }
+    [Networked] private NetworkObject _usernameLabelObject { get; set; }
 
     private Vector2 _moveInput;
     private Vector2 _lookInput;
@@ -117,13 +118,14 @@ public class TopDown2DPlayerController : NetworkBehaviour
             // Create health bar
             if (healthBarPrefab)
             {
-                var healthBarObj = Runner.Spawn(healthBarPrefab,
-                                              transform.position + Vector3.up * 1.5f,
-                                              Quaternion.identity);
-                var healthBar = healthBarObj.GetComponent<PlayerHealthBar>();
-
-                // Use RPC to initialize on all clients
-                healthBar.RPC_Initialize(Object);
+                _healthBarObject = Runner.Spawn(healthBarPrefab,
+                                                transform.position + Vector3.up * 1.5f,
+                                                Quaternion.identity);
+                if (_healthBarObject != null && _healthBarObject.TryGetComponent<PlayerHealthBar>(out var spawnedHealthBar))
+                {
+                    // Use RPC to initialize on all clients
+                    spawnedHealthBar.RPC_Initialize(Object);
+                }
             }
 
             // Spawn username label
@@ -135,7 +137,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
                     username = $"Player {Object.InputAuthority.PlayerId}";
                 }
 
-                Runner.Spawn(
+                _usernameLabelObject = Runner.Spawn(
                     usernameLabelPrefab,
                     transform.position + Vector3.up * 1.5f,
                     Quaternion.identity,
@@ -172,6 +174,25 @@ public class TopDown2DPlayerController : NetworkBehaviour
 
         // Force initial visual update
         _wasAlive = !IsAlive;
+    }
+
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        if (!hasState || runner == null || !runner.IsRunning || !runner.IsServer)
+            return;
+
+        DespawnChildNetworkObject(runner, _healthBarObject);
+        DespawnChildNetworkObject(runner, _usernameLabelObject);
+        _healthBarObject = null;
+        _usernameLabelObject = null;
+    }
+
+    private static void DespawnChildNetworkObject(NetworkRunner runner, NetworkObject target)
+    {
+        if (target != null && target.IsValid)
+        {
+            runner.Despawn(target);
+        }
     }
 
     public override void Render()
@@ -249,12 +270,6 @@ public class TopDown2DPlayerController : NetworkBehaviour
                 if (fireJustPressed)
                     Shoot();
             }
-        }
-
-        // Update health bar position
-        if (healthBar != null && IsAlive)
-        {
-            healthBar.transform.position = transform.position + Vector3.up * 1.5f;
         }
 
         // Handle respawn timer
