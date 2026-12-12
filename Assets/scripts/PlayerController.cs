@@ -118,14 +118,17 @@ public class TopDown2DPlayerController : NetworkBehaviour
             // Create health bar
             if (healthBarPrefab)
             {
-                _healthBarObject = Runner.Spawn(healthBarPrefab,
-                                                transform.position + Vector3.up * 1.5f,
-                                                Quaternion.identity);
-                if (_healthBarObject != null && _healthBarObject.TryGetComponent<PlayerHealthBar>(out var spawnedHealthBar))
-                {
-                    // Use RPC to initialize on all clients
-                    spawnedHealthBar.RPC_Initialize(Object);
-                }
+                _healthBarObject = Runner.Spawn(
+                    healthBarPrefab,
+                    transform.position + Vector3.up * 1.5f,
+                    Quaternion.identity,
+                    onBeforeSpawned: (_, barObj) =>
+                    {
+                        if (barObj.TryGetComponent<PlayerHealthBar>(out var spawnedHealthBar))
+                        {
+                            spawnedHealthBar.Initialize(Object);
+                        }
+                    });
             }
 
             // Spawn username label

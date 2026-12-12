@@ -23,7 +23,10 @@ public class PlayerUsernameLabel_New : NetworkBehaviour
     [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
     public void RPC_SetUsernameLabel(string username)
     {
-        _username = username;
+        if (Object.HasStateAuthority)
+        {
+            _username = username;
+        }
     }
 
     /// <summary>

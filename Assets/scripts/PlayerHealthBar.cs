@@ -15,25 +15,31 @@ public class PlayerHealthBar : NetworkBehaviour
     private float maxHealthValue;
     private float lastKnownHealth;
 
+    public void Initialize(NetworkObject player)
+    {
+        Player = player;
+    }
+
     [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
     public void RPC_Initialize(NetworkObject player)
     {
-        Player = player;
+        if (Object.HasStateAuthority)
+        {
+            Player = player;
+        }
     }
 
     public override void Spawned()
     {
         if (Player != null && Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
         {
-            playerController = controller;
-            maxHealthValue = playerController.MaxHealth;
-            lastKnownHealth = playerController.Health;
-
-            healthSlider.maxValue = maxHealthValue;
-            healthSlider.value = lastKnownHealth;
-            healthFill.color = healthGradient.Evaluate(1f);
+            BindPlayerController(controller);
         }
-        canvasRef.worldCamera = Camera.main;
+
+        if (canvasRef != null)
+        {
+            canvasRef.worldCamera = Camera.main;
+        }
     }
 
     public override void Render()
@@ -43,23 +49,13 @@ public class PlayerHealthBar : NetworkBehaviour
         {
             if (Player.TryGetComponent<TopDown2DPlayerController>(out var controller))
             {
-                playerController = controller;
-                maxHealthValue = playerController.MaxHealth;
-                lastKnownHealth = playerController.Health;
-
-                healthSlider.maxValue = maxHealthValue;
-                healthSlider.value = lastKnownHealth;
-                healthFill.color = healthGradient.Evaluate(1f);
+                BindPlayerController(controller);
             }
         }
 
-        if (playerController == null)
-        {
-            healthSlider.gameObject.SetActive(false);
-            return;
-        }
+        if (healthSlider == null) return;
 
-        if (!playerController.IsAlive)
+        if (playerController == null || !playerController.IsAlive)
         {
             healthSlider.gameObject.SetActive(false);
             return;
@@ -68,16 +64,38 @@ public class PlayerHealthBar : NetworkBehaviour
         healthSlider.gameObject.SetActive(true);
 
         // Update health if changed
-        if (playerController.Health != lastKnownHealth)
+        if (!Mathf.Approximately(playerController.Health, lastKnownHealth))
         {
-            lastKnownHealth = playerController.Health;
-            healthSlider.value = lastKnownHealth;
-
-            float healthPercent = Mathf.Clamp01(lastKnownHealth / maxHealthValue);
-            healthFill.color = healthGradient.Evaluate(healthPercent);
+            UpdateHealthVisual(playerController.Health);
         }
 
         // Update position
         transform.position = playerController.transform.position + offset;
+    }
+
+    private void BindPlayerController(TopDown2DPlayerController controller)
+    {
+        playerController = controller;
+        maxHealthValue = playerController.MaxHealth;
+        if (healthSlider != null)
+        {
+            healthSlider.maxValue = maxHealthValue;
+        }
+        UpdateHealthVisual(playerController.Health);
+    }
+
+    private void UpdateHealthVisual(float currentHealth)
+    {
+        lastKnownHealth = currentHealth;
+        if (healthSlider != null)
+        {
+            healthSlider.value = lastKnownHealth;
+        }
+
+        if (healthFill != null && healthGradient != null)
+        {
+            float healthPercent = maxHealthValue > 0f ? Mathf.Clamp01(lastKnownHealth / maxHealthValue) : 0f;
+            healthFill.color = healthGradient.Evaluate(healthPercent);
+        }
     }
 }
