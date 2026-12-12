@@ -61,8 +61,17 @@ namespace FusionDemo
 
             void OnBeforeSpawned(NetworkRunner runner, NetworkObject o)
             {
-                o.GetBehaviour<PlayerUsernameLabel>()?.SetUsernameLabel(username);
-                o.GetBehaviour<PlayerUsernameLabel_New>()?.SetUsernameLabel(username);
+                string resolvedUsername = string.IsNullOrWhiteSpace(username)
+                    ? $"Player {inputAuth.PlayerId}"
+                    : username;
+
+                o.GetBehaviour<PlayerUsernameLabel>()?.SetUsernameLabel(resolvedUsername);
+                o.GetBehaviour<PlayerUsernameLabel_New>()?.SetUsernameLabel(resolvedUsername);
+
+                if (o.TryGetComponent<TopDown2DPlayerController>(out var playerController))
+                {
+                    playerController.PlayerUsername = resolvedUsername;
+                }
             }
         }
 

@@ -62,6 +62,7 @@ public class TopDown2DPlayerController : NetworkBehaviour
     private bool _wasAlive = true;
 
     [Networked] public int Score { get; set; }
+    [Networked] public NetworkString<_32> PlayerUsername { get; set; }
 
     private Vector2 _moveInput;
     private Vector2 _lookInput;
@@ -128,25 +129,24 @@ public class TopDown2DPlayerController : NetworkBehaviour
             // Spawn username label
             if (usernameLabelPrefab)
             {
-                var labelObj = Runner.Spawn(usernameLabelPrefab,
-                                          transform.position + Vector3.up * 1.5f,
-                                          Quaternion.identity);
-                var usernameLabel = labelObj.GetComponent<PlayerUsernameLabel_New>();
-                usernameLabel.Initialize(Object);
-
-                string username = "";
-                var playerSettingsView = FindFirstObjectByType<IntroSampleCharacterSelectionUI>(FindObjectsInactive.Include);
-                if (playerSettingsView != null)
-                {
-                    username = playerSettingsView.ConnectionArgs.Username;
-                }
-                else
+                string username = PlayerUsername.ToString();
+                if (string.IsNullOrWhiteSpace(username))
                 {
                     username = $"Player {Object.InputAuthority.PlayerId}";
                 }
 
-                // Use RPC to set username on all clients
-                usernameLabel.RPC_SetUsernameLabel(username);
+                Runner.Spawn(
+                    usernameLabelPrefab,
+                    transform.position + Vector3.up * 1.5f,
+                    Quaternion.identity,
+                    onBeforeSpawned: (_, labelObj) =>
+                    {
+                        if (labelObj.TryGetComponent<PlayerUsernameLabel_New>(out var usernameLabel))
+                        {
+                            usernameLabel.Initialize(Object);
+                            usernameLabel.SetUsernameLabel(username);
+                        }
+                    });
             }
         }
 
